@@ -42,35 +42,40 @@
       <div class="modes" role="group" aria-label="表示する範囲">
         <button type="button" data-mode="all" aria-pressed="true">すべて</button>
         <button type="button" data-mode="today" aria-pressed="false">今日と同じ日</button>
+        <button type="button" id="toggle" aria-expanded="false" aria-controls="panel">絞り込み</button>
       </div>
-      <div class="filters">
-        <input type="search" id="q" placeholder="ポストを検索" aria-label="ポストを検索" autocomplete="off">
-        <select id="kind" aria-label="種類">
-          <option value="">すべての種類</option>
-          <option value="post">自分の投稿</option>
-          <option value="reply">返信</option>
-          <option value="repost">リポスト</option>
-          <option value="media">画像・動画つき</option>
-        </select>
-        <select id="sort" aria-label="並び順">
-          <option value="new">新しい順</option>
-          <option value="old">古い順</option>
-          <option value="likes">いいね順</option>
-        </select>
-      </div>
-      <div id="periods">
-        <div class="chips" id="years" role="group" aria-label="年"></div>
-        <div class="chips" id="months" role="group" aria-label="月" hidden></div>
-        <div id="range" hidden>
-          <div class="pair">
-            <label>ここから <input type="date" id="mineFrom"></label>
-            <label>ここまで <input type="date" id="mineTo" aria-describedby="rangeError"></label>
+      <div id="panel" hidden>
+        <div class="filters">
+          <input type="search" id="q" placeholder="ポストを検索" aria-label="ポストを検索" autocomplete="off">
+          <select id="kind" aria-label="種類">
+            <option value="">すべての種類</option>
+            <option value="post">自分の投稿</option>
+            <option value="reply">返信</option>
+            <option value="repost">リポスト</option>
+            <option value="media">画像・動画つき</option>
+          </select>
+          <select id="sort" aria-label="並び順">
+            <option value="new">新しい順</option>
+            <option value="old">古い順</option>
+            <option value="likes">いいね順</option>
+          </select>
+        </div>
+        <div id="periods">
+          <div class="chips" id="years" role="group" aria-label="年"></div>
+          <div class="chips" id="months" role="group" aria-label="月" hidden></div>
+          <div id="range" hidden>
+            <div class="pair">
+              <label>ここから <input type="date" id="mineFrom"></label>
+              <label>ここまで <input type="date" id="mineTo" aria-describedby="rangeError"></label>
+            </div>
+            <p id="rangeError" class="error" role="alert"></p>
           </div>
-          <p id="rangeError" class="error" role="alert"></p>
         </div>
       </div>
-      <p id="count" aria-live="polite"></p>
-      <p id="mediaNote" class="note" hidden>画像と動画を見るには、<button type="button" class="link" data-pick>もう一度ZIPを選んでください</button>。</p>
+      <p id="count" aria-live="polite" tabindex="-1"></p>
+      <p id="about" class="note"></p>
+      <div id="next" class="next"></div>
+      <div id="mediaNote" class="next" hidden><button type="button" class="link" data-pick>ZIPを選び直して画像と動画も見る</button></div>
       <div id="list"></div>
       <div id="more"></div>
       <footer>

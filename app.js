@@ -9,6 +9,8 @@
   };
   const num = (n) => n.toLocaleString('ja-JP');
   const PAGE = 50;
+  // 画面の外でも、この距離まで近づいたら先に用意する
+  const AHEAD = { posts: '800px', media: '400px' };
 
   let data = { posts: [], user: '', media: new Map() };
   let index = []; // 検索・絞り込み用に前計算したもの
@@ -113,6 +115,7 @@
     const label = today ? `${now.getMonth() + 1}月${now.getDate()}日のポスト ` : '';
     $('count').textContent = badRange ? '' : shown.length ? `${label}${num(shown.length)}件`
       : today && !words.length && !kind ? '今日と同じ日のポストはありません。' : '見つかりませんでした。条件を減らしてみてください。';
+    renderAbout(badRange, today, from, to);
     $('mediaNote').hidden = isSample || data.media.size > 0 || !shown.some((r) => r.p.media);
 
     urls.forEach((u) => URL.revokeObjectURL(u));
@@ -122,6 +125,61 @@
     drawn = 0;
     lastDay = '';
     drawMore();
+  }
+
+  // 件数に「いつの分か」「次に何を見るか」を添える
+  function renderAbout(badRange, today, from, to) {
+    const slash = (s) => s.replace(/-0?/g, '/');
+    const conds = [];
+    if ($('q').value.trim()) conds.push(`「${$('q').value.trim()}」`);
+    if ($('kind').value) conds.push($('kind').selectedOptions[0].textContent);
+    if (!today && view.year) conds.push(`${view.year}年${view.month ? `${view.month}月` : ''}`);
+    if (!today && (from || to)) conds.push(`${slash(from)}〜${slash(to)}`);
+    $('toggle').textContent = conds.length ? `絞り込み ${conds.length}` : '絞り込み';
+
+    const lines = [];
+    const next = [];
+    if (conds.length) {
+      lines.push(conds.join('・'));
+      next.push(action('条件を消す', () => {
+        Object.assign(view, { year: 0, month: 0, range: false });
+        $('q').value = $('kind').value = $('mineFrom').value = $('mineTo').value = '';
+      }));
+    }
+    if (shown.length && !badRange) {
+      let first = shown[0];
+      let last = shown[0];
+      const tally = new Map();
+      const unit = view.year ? 'm' : 'y';
+      for (const r of shown) {
+        if (r.p.time < first.p.time) first = r;
+        if (r.p.time > last.p.time) last = r;
+        tally.set(r[unit], (tally.get(r[unit]) || 0) + 1);
+      }
+      if (today) lines.push(`いちばん古いのは${new Date().getFullYear() - first.y}年前`);
+      else if (!from && !to && !view.month) {
+        const a = slash(ymd(first));
+        const b = slash(ymd(last));
+        lines.push(a === b ? a : `${a}〜${b}`);
+        if (tally.size > 1) {
+          const [top] = [...tally].reduce((x, y) => (y[1] > x[1] ? y : x));
+          next.push(action(`いちばん多い${top}${unit === 'y' ? '年' : '月'}を見る`, () => {
+            if (unit === 'y') Object.assign(view, { year: top, month: 0, range: false });
+            else view.month = top;
+          }));
+        }
+      }
+    }
+    $('about').textContent = lines.join(' / ');
+    $('next').replaceChildren(...next);
+  }
+
+  function action(text, run) {
+    const b = el('button', 'link', text);
+    b.type = 'button';
+    // 押したボタンは作り直しで消えるので、キーボードの位置は件数へ移す
+    b.addEventListener('click', () => { run(); render(); $('count').focus({ preventScroll: true }); });
+    return b;
   }
 
   function renderPeriods(rows) {
@@ -192,8 +250,7 @@
       box.append(body);
     }
     if (data.media.has(p.id)) {
-      const m = el('div', 'media');
-      m.style.minHeight = '160px';
+      const m = el('div', 'media loading');
       m.dataset.id = p.id;
       box.append(m);
       mediaWatch.observe(m);
@@ -237,13 +294,13 @@
         box.append(el('span', 'note', '添付を読み込めませんでした。'));
       }
     }
-    box.style.minHeight = '';
+    box.classList.remove('loading');
   }
 
-  const moreWatch = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) drawMore(); }, { rootMargin: '800px' });
+  const moreWatch = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) drawMore(); }, { rootMargin: AHEAD.posts });
   const mediaWatch = new IntersectionObserver((es) => {
     for (const e of es) if (e.isIntersecting) { mediaWatch.unobserve(e.target); drawMedia(e.target); }
-  }, { rootMargin: '400px' });
+  }, { rootMargin: AHEAD.media });
 
   // ---- 操作 ----
   function tab(name) {
@@ -255,6 +312,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.tab) tab(b.dataset.tab);
+    else if (b.id === 'toggle') { $('panel').hidden = !$('panel').hidden; b.setAttribute('aria-expanded', !$('panel').hidden); }
     else if ('pick' in b.dataset) $('file').click();
     else if (b.dataset.mode) { view.mode = b.dataset.mode; render(); }
     else if (b.dataset.year) { view.year = +b.dataset.year; view.month = 0; view.range = false; render(); }

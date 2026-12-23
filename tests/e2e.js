@@ -31,6 +31,9 @@ const { pathToFileURL } = require('url');
 
   // サンプル
   await page.click('#sample'); await count('6件');
+  await shot('list'); await noSideScroll();
+  // 開いた直後からポストが見える(画面の上半分に最初の1件が入る)
+  assert((await page.locator('.post').first().boundingBox()).y < 844 / 2, '最初のポストが下すぎる');
   await page.click('[data-mode=today]'); await count('12月23日のポスト 3件');
   await shot('today');
   await page.click('#clear'); await page.locator('#start').waitFor();
@@ -48,8 +51,18 @@ const { pathToFileURL } = require('url');
     assert.equal(await page.textContent('#error'), '');
     assert((await page.textContent('#list')).includes('おわり'), '長文の全文');
   }
+  assert.equal(await page.textContent('#about'), '2015/1/1〜2023/3/3');
+  await page.click('text=いちばん多い2015年を見る'); await count(/^200件$/);
+  assert.equal(await page.textContent('#toggle'), '絞り込み 1');
+  await shot('about');
+  await page.click('text=条件を消す'); await count(/^205件$/);
+  assert.equal(await page.textContent('#toggle'), '絞り込み');
+  await page.click('#toggle');
   await page.fill('#q', '写真'); await count(/^1件$/);
   await page.waitForFunction(() => [...document.querySelectorAll('.media img')].filter((i) => i.naturalWidth === 80).length === 2);
+  // 見えているボタンとリンクは指で押せる高さ
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('button, .meta a, input, select')]
+    .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 48).map((e) => e.textContent)), []);
   await shot('media'); await noSideScroll();
   await page.fill('#q', ''); await count('205件');
 
