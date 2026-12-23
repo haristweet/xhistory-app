@@ -1,0 +1,99 @@
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xhistory-'));
+  const make = (name, ...a) => { const f = path.join(dir, name); execFileSync('python3', [path.join(__dirname, 'make_zip.py'), f, ...a]); return f; };
+  const zip = make('a.zip');
+  const zip64 = make('b.zip', 'zip64');
+  const broken = path.join(dir, 'broken.zip');
+  fs.writeFileSync(broken, fs.readFileSync(zip).subarray(0, 500));
+  const shots = process.env.SHOTS;
+
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Tokyo', locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-23T03:00:00Z'));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const shot = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, `${n}.png`) }); };
+  const count = (t) => page.locator('#count', { hasText: t }).waitFor({ timeout: 5000 });
+  const noSideScroll = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '横にはみ出している');
+
+  await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
+  await shot('start'); await noSideScroll();
+
+  // サンプル
+  await page.click('#sample'); await count('6件');
+  await page.click('[data-mode=today]'); await count('12月23日のポスト 3件');
+  await shot('today');
+  await page.click('#clear'); await page.locator('#start').waitFor();
+
+  // 壊れたZIP
+  await page.setInputFiles('#file', broken);
+  await page.locator('#error', { hasText: 'ZIPファイルとして読めません' }).waitFor();
+
+  // ZIP / ZIP64: 重複を除いて 5 + 200 件
+  for (const f of [zip64, zip]) {
+    await page.setInputFiles('#file', f); await count(/^205件$/);
+    assert.equal(await page.textContent('#error'), '');
+    assert((await page.textContent('#list')).includes('おわり'), '長文の全文');
+  }
+  await page.fill('#q', '写真'); await count(/^1件$/);
+  await page.waitForFunction(() => [...document.querySelectorAll('.media img')].filter((i) => i.naturalWidth === 80).length === 2);
+  await shot('media'); await noSideScroll();
+  await page.fill('#q', ''); await count('205件');
+
+  await page.selectOption('#kind', 'reply'); await count(/^1件$/);
+  await page.selectOption('#kind', 'repost'); await count(/^1件$/);
+  await page.selectOption('#kind', '');
+  await page.selectOption('#sort', 'likes');
+  assert((await page.locator('.post').first().textContent()).includes('写真'));
+  await page.selectOption('#sort', 'new');
+  await page.click('[data-year="2020"]'); await count(/^3件$/);
+  await page.click('[data-month="6"]'); await count(/^3件$/);
+  await shot('year'); await noSideScroll();
+
+  // 続きの読み込み
+  await page.click('[data-year="0"]'); await count('205件');
+  for (let i = 0; i < 10 && await page.locator('.post').count() < 205; i++) { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(100); }
+  assert.equal(await page.locator('.post').count(), 205);
+
+  // UTCでは22日でも日本時間の23日として出る。HTMLは文字として表示
+  await page.click('[data-mode=today]'); await count('12月23日のポスト 1件');
+  const text = await page.textContent('#list');
+  assert(text.includes('8年前の今日') && text.includes('<b>&') && text.includes('https://example.com/page'), text);
+  assert.equal(await page.evaluate(() => window.pwned), undefined);
+  assert.equal(await page.getAttribute('.meta a', 'href'), 'https://x.com/tester/status/1');
+
+  // 再読み込みしても残り、消せる
+  await page.reload(); await count('205件');
+  assert(await page.locator('#mediaNote').isVisible());
+  page.once('dialog', (d) => d.accept());
+  await page.click('#clear'); await page.locator('#start').waitFor();
+  await page.reload(); assert(await page.locator('#start').isVisible());
+
+  // ほかの人
+  await page.click('[data-tab=others]');
+  await page.click('#search .primary');
+  assert(await page.locator('#userError').textContent());
+  await page.fill('#user', 'https://x.com/someone?s=20');
+  await page.selectOption('#year', '2015');
+  await page.fill('#words', '音楽');
+  await shot('others'); await noSideScroll();
+  await page.evaluate(() => { window.open = (u) => { window.opened = u; }; });
+  await page.click('#search .primary');
+  const q = new URL(await page.evaluate(() => window.opened)).searchParams.get('q');
+  assert.equal(q, '音楽 from:someone since:2014-12-31 until:2016-01-01');
+
+  assert.deepEqual(errors, []);
+  await browser.close();
+  fs.rmSync(dir, { recursive: true });
+  console.log('OK');
+})().catch((e) => { console.error(e); process.exit(1); });

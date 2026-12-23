@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- connect-src を許可しないので、読み込んだポストをこのページから外部へ送信できない -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Xhistory</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Xhistory</h1>
+  <nav aria-label="見るポスト">
+    <button type="button" data-tab="mine" aria-pressed="true">自分</button>
+    <button type="button" data-tab="others" aria-pressed="false">ほかの人</button>
+  </nav>
+</header>
+
+<main>
+  <section id="mine">
+    <div id="start">
+      <h2>あの頃のポストを、<br>もう一度。</h2>
+      <p>Xからダウンロードした自分のデータを選ぶと、最初の1件までさかのぼれます。</p>
+      <div class="row">
+        <button type="button" class="primary" data-pick>アーカイブを選ぶ</button>
+        <button type="button" class="quiet" id="sample">サンプルで試す</button>
+      </div>
+      <p class="note">データはこの端末の中だけで読み込みます。どこにも送信しません。</p>
+      <h3>まだデータがない場合</h3>
+      <ol>
+        <li><a href="https://x.com/settings/download_your_data" target="_blank" rel="noopener noreferrer">Xの「データのアーカイブ」</a>を開き、申請する</li>
+        <li>準備完了の通知を待つ(1日以上かかることがあります)</li>
+        <li>届いたZIPを、解凍せずにここで選ぶ</li>
+      </ol>
+    </div>
+
+    <div id="viewer" hidden>
+      <div class="modes" role="group" aria-label="表示する範囲">
+        <button type="button" data-mode="all" aria-pressed="true">すべて</button>
+        <button type="button" data-mode="today" aria-pressed="false">今日と同じ日</button>
+      </div>
+      <div class="filters">
+        <input type="search" id="q" placeholder="ポストを検索" aria-label="ポストを検索" autocomplete="off">
+        <select id="kind" aria-label="種類">
+          <option value="">すべての種類</option>
+          <option value="post">自分の投稿</option>
+          <option value="reply">返信</option>
+          <option value="repost">リポスト</option>
+          <option value="media">画像・動画つき</option>
+        </select>
+        <select id="sort" aria-label="並び順">
+          <option value="new">新しい順</option>
+          <option value="old">古い順</option>
+          <option value="likes">いいね順</option>
+        </select>
+      </div>
+      <div id="periods">
+        <div class="chips" id="years" role="group" aria-label="年"></div>
+        <div class="chips" id="months" role="group" aria-label="月" hidden></div>
+      </div>
+      <p id="count" aria-live="polite"></p>
+      <p id="mediaNote" class="note" hidden>画像と動画を見るには、<button type="button" class="link" data-pick>もう一度ZIPを選んでください</button>。</p>
+      <div id="list"></div>
+      <div id="more"></div>
+      <footer>
+        <button type="button" class="quiet" data-pick>別のアーカイブを選ぶ</button>
+        <button type="button" class="quiet" id="clear">この端末から消す</button>
+      </footer>
+    </div>
+    <p id="status" role="status"></p>
+    <p id="error" role="alert"></p>
+    <input type="file" id="file" multiple hidden>
+  </section>
+
+  <section id="others" hidden>
+    <h2>あの人の、あの頃へ。</h2>
+    <p>条件に合うポストを、Xの検索で開きます。Xへのログインが必要です。</p>
+    <form id="search" novalidate>
+      <label>ユーザー名
+        <input id="user" placeholder="@username" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="userError">
+      </label>
+      <p id="userError" class="error" role="alert"></p>
+      <label>年でえらぶ
+        <select id="year"><option value="">指定しない</option></select>
+      </label>
+      <div class="pair">
+        <label>ここから <input type="date" id="from"></label>
+        <label>ここまで <input type="date" id="to" aria-describedby="dateError"></label>
+      </div>
+      <p id="dateError" class="error" role="alert"></p>
+      <label>キーワード(なくてもOK)
+        <input id="words" autocomplete="off">
+      </label>
+      <label>種類
+        <select id="type">
+          <option value="">すべて</option>
+          <option value="noreply">返信を除く</option>
+          <option value="media">画像・動画つき</option>
+        </select>
+      </label>
+      <button class="primary">Xで開く</button>
+    </form>
+    <p class="note">非公開や削除済みのポストは出ません。Xの検索の都合で、一部が抜けたり、前後1日ほど多めに出たりします。</p>
+  </section>
+</main>
+<script src="archive.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
