@@ -41,7 +41,10 @@ const { pathToFileURL } = require('url');
 
   // ZIP / ZIP64: 重複を除いて 5 + 200 件
   for (const f of [zip64, zip]) {
-    await page.setInputFiles('#file', f); await count(/^205件$/);
+    await page.setInputFiles('#file', f);
+    // 1つ前のZIPの「205件」を見てしまわないよう、読み込みの完了を待つ
+    await page.waitForFunction(() => !document.querySelector('[data-pick]:disabled'));
+    await count(/^205件$/);
     assert.equal(await page.textContent('#error'), '');
     assert((await page.textContent('#list')).includes('おわり'), '長文の全文');
   }
@@ -59,6 +62,24 @@ const { pathToFileURL } = require('url');
   await page.click('[data-year="2020"]'); await count(/^3件$/);
   await page.click('[data-month="6"]'); await count(/^3件$/);
   await shot('year'); await noSideScroll();
+
+  // 期間を指定: 両端の日を含む。片方だけでもよい
+  await page.click('[data-range]'); await count('205件');
+  await page.fill('#mineFrom', '2020-06-02'); await count(/^3件$/);
+  await page.fill('#mineTo', '2020-06-03'); await count(/^2件$/);
+  await page.selectOption('#sort', 'old');
+  assert((await page.locator('.post').first().textContent()).includes('返信です'));
+  await shot('range'); await noSideScroll();
+  await page.fill('#q', '拡散'); await count(/^1件$/);
+  await page.fill('#q', '');
+  await page.fill('#mineTo', '2020-06-01');
+  await page.locator('#rangeError', { hasText: '以降の日' }).waitFor();
+  assert.equal(await page.locator('.post').count(), 0);
+  // 日本時間の23日(UTCでは22日)
+  await page.fill('#mineFrom', '2018-12-23'); await page.fill('#mineTo', '2018-12-23'); await count(/^1件$/);
+  await page.selectOption('#sort', 'new');
+  await page.click('[data-year="2020"]'); await count(/^3件$/);
+  assert(!await page.locator('#range').isVisible());
 
   // 続きの読み込み
   await page.click('[data-year="0"]'); await count('205件');

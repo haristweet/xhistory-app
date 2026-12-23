@@ -61,6 +61,13 @@
       <div id="periods">
         <div class="chips" id="years" role="group" aria-label="年"></div>
         <div class="chips" id="months" role="group" aria-label="月" hidden></div>
+        <div id="range" hidden>
+          <div class="pair">
+            <label>ここから <input type="date" id="mineFrom"></label>
+            <label>ここまで <input type="date" id="mineTo" aria-describedby="rangeError"></label>
+          </div>
+          <p id="rangeError" class="error" role="alert"></p>
+        </div>
       </div>
       <p id="count" aria-live="polite"></p>
       <p id="mediaNote" class="note" hidden>画像と動画を見るには、<button type="button" class="link" data-pick>もう一度ZIPを選んでください</button>。</p>

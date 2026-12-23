@@ -44,6 +44,9 @@ input[type="date"] { appearance: none; -webkit-appearance: none; min-width: 0; }
 .chips button { flex: none; line-height: 1.25; }
 .chips small { display: block; font-size: .75rem; font-weight: 400; }
 .chips button:disabled { opacity: .4; cursor: default; background: none; }
+#range { margin-top: var(--s2); }
+#range p { margin: var(--s2) 0 0; }
+#range p:empty { display: none; }
 #count { font-size: var(--large); font-weight: 600; margin: var(--s4) 0 var(--s2); }
 
 .day { position: sticky; top: 0; margin: var(--s5) 0 0; padding: var(--s2) 0; background: var(--bg); font-size: var(--small); font-weight: 600; z-index: 1; }

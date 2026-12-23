@@ -13,7 +13,7 @@
   let data = { posts: [], user: '', media: new Map() };
   let index = []; // 検索・絞り込み用に前計算したもの
   let isSample = false;
-  const view = { mode: 'all', year: 0, month: 0 };
+  const view = { mode: 'all', year: 0, month: 0, range: false };
   let shown = [];
   let drawn = 0;
   let lastDay = '';
@@ -35,6 +35,7 @@
   }
 
   // ---- 読み込み ----
+  const ymd = (r) => `${r.y}-${String(r.m).padStart(2, '0')}-${String(r.d).padStart(2, '0')}`;
   const norm = (s) => s.normalize('NFKC').toLowerCase();
 
   function show(next, sample) {
@@ -44,8 +45,14 @@
       const d = new Date(p.time);
       return { p, y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), s: norm(p.text) };
     });
-    Object.assign(view, { mode: 'all', year: 0, month: 0 });
-    $('q').value = $('kind').value = '';
+    Object.assign(view, { mode: 'all', year: 0, month: 0, range: false });
+    $('q').value = $('kind').value = $('mineFrom').value = $('mineTo').value = '';
+    // 日付の選択肢を、ポストがある期間にしぼる(postsは新しい順)
+    const first = index[index.length - 1];
+    for (const id of ['mineFrom', 'mineTo']) {
+      $(id).min = ymd(first);
+      $(id).max = ymd(index[0]);
+    }
     $('sort').value = 'new';
     $('start').hidden = true;
     $('viewer').hidden = false;
@@ -91,15 +98,20 @@
     const today = view.mode === 'today';
     $('periods').hidden = today;
     if (!today) renderPeriods(base);
-    shown = base.filter((r) => today
+    const from = view.range ? $('mineFrom').value : '';
+    const to = view.range ? $('mineTo').value : '';
+    const badRange = !today && from && to && from > to;
+    $('rangeError').textContent = badRange ? '「ここまで」は「ここから」以降の日にしてください。' : '';
+    shown = badRange ? [] : base.filter((r) => today
       ? r.m === now.getMonth() + 1 && r.d === now.getDate() && r.y !== now.getFullYear()
-      : (!view.year || r.y === view.year) && (!view.month || r.m === view.month));
+      : (!view.year || r.y === view.year) && (!view.month || r.m === view.month) &&
+        (!from || ymd(r) >= from) && (!to || ymd(r) <= to));
     if (sort === 'old') shown.reverse();
     if (sort === 'likes') shown.sort((a, b) => b.p.likes - a.p.likes);
 
     document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === view.mode));
     const label = today ? `${now.getMonth() + 1}月${now.getDate()}日のポスト ` : '';
-    $('count').textContent = shown.length ? `${label}${num(shown.length)}件`
+    $('count').textContent = badRange ? '' : shown.length ? `${label}${num(shown.length)}件`
       : today && !words.length && !kind ? '今日と同じ日のポストはありません。' : '見つかりませんでした。条件を減らしてみてください。';
     $('mediaNote').hidden = isSample || data.media.size > 0 || !shown.some((r) => r.p.media);
 
@@ -129,12 +141,18 @@
       return b;
     };
     const focus = document.activeElement && { ...document.activeElement.dataset };
-    $('years').replaceChildren(chip('全期間', rows.length, !view.year, 'year', 0),
+    const range = el('button', '', '期間を指定');
+    range.type = 'button';
+    range.dataset.range = '1';
+    range.setAttribute('aria-pressed', view.range);
+    range.setAttribute('aria-controls', 'range');
+    $('range').hidden = !view.range;
+    $('years').replaceChildren(chip('全期間', rows.length, !view.year && !view.range, 'year', 0), range,
       ...[...years].sort((a, b) => b[0] - a[0]).map(([y, n]) => chip(`${y}年`, n, y === view.year, 'year', y)));
     $('months').hidden = !view.year;
     $('months').replaceChildren(...(view.year ? months.slice(1).map((n, i) => chip(`${i + 1}月`, n, view.month === i + 1, 'month', i + 1)) : []));
     // 作り直しで失われるキーボードの位置を戻す
-    for (const key of ['year', 'month']) {
+    for (const key of ['year', 'month', 'range']) {
       if (focus && focus[key]) document.querySelector(`[data-${key}="${focus[key]}"]`)?.focus({ preventScroll: true });
     }
   }
@@ -239,7 +257,8 @@
     if (b.dataset.tab) tab(b.dataset.tab);
     else if ('pick' in b.dataset) $('file').click();
     else if (b.dataset.mode) { view.mode = b.dataset.mode; render(); }
-    else if (b.dataset.year) { view.year = +b.dataset.year; view.month = 0; render(); }
+    else if (b.dataset.year) { view.year = +b.dataset.year; view.month = 0; view.range = false; render(); }
+    else if (b.dataset.range) { Object.assign(view, { year: 0, month: 0, range: !view.range }); render(); }
     else if (b.dataset.month) { view.month = view.month === +b.dataset.month ? 0 : +b.dataset.month; render(); }
   });
   $('file').addEventListener('change', (e) => pick([...e.target.files]));
@@ -248,7 +267,7 @@
   let wait;
   $('q').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(render, 150); });
   $('kind').addEventListener('change', render);
-  $('sort').addEventListener('change', render);
+  for (const id of ['sort', 'mineFrom', 'mineTo']) $(id).addEventListener('change', render);
 
   $('clear').addEventListener('click', async () => {
     if (!isSample) {
