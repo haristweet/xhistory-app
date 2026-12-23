@@ -143,9 +143,12 @@ const { pathToFileURL } = require('url');
   await page.click('#color'); await page.click('.swatch:has([value=""])'); await page.click('#colorClose');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(247, 245, 240)');
 
+  // 開発の裏側(GitHubなど)へのリンクを画面に出さない
+  assert.equal(await page.locator('a[href*="github"]').count(), 0);
+
   // 版番号がすべてそろっている
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const version = (await page.textContent('.version a')).slice(1);
+  const version = (await page.textContent('.version')).slice(1);
   assert.deepEqual([...html.matchAll(/\?v=([\d.]+)/g)].map((m) => m[1]), Array(4).fill(version));
   assert(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8').includes(`**v${version}**`));
 

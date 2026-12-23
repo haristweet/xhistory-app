@@ -164,7 +164,7 @@
       }
     }
     const postFiles = sources.filter((s) => isPosts(s.name));
-    if (!postFiles.length) throw new Error('ポストのデータ(tweets.js)が見つかりませんでした。Xからダウンロードしたアーカイブを選んでください。');
+    if (!postFiles.length) throw new Error('ポストのデータが見つかりませんでした。Xからダウンロードしたアーカイブを選んでください。');
 
     const byId = new Map();
     for (let i = 0; i < postFiles.length; i++) {
