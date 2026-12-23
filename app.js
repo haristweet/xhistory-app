@@ -350,6 +350,66 @@
   });
 
   // ---- ほかの人 ----
+  // 前に入れた人。この端末にだけ、名前だけを最近使った順に残す
+  const PEOPLE_MAX = 10;
+  const UNDO_MS = 8000;
+  let people = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('people'));
+    if (Array.isArray(saved)) people = saved.filter((n) => typeof n === 'string' && XArchive.parseUser(n) === n).slice(0, PEOPLE_MAX);
+  } catch { /* 保存できない設定のブラウザ */ }
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  let undoTimer;
+  let undoList = null;
+
+  function setPeople(next) {
+    people = next;
+    try { localStorage.setItem('people', JSON.stringify(people)); } catch { /* 同上 */ }
+    renderPeople();
+  }
+  function renderPeople() {
+    const button = (text, run) => {
+      const b = el('button', '', text);
+      b.type = 'button';
+      b.addEventListener('click', run);
+      return b;
+    };
+    const chips = people.map((name) => {
+      const box = el('span', 'person');
+      const pick = button(`@${name}`, () => { $('user').value = `@${name}`; $('userError').textContent = ''; markPerson(); });
+      pick.dataset.person = name;
+      const del = button('×', () => removePeople(people.filter((n) => n !== name), `@${name} を消しました`));
+      del.setAttribute('aria-label', `@${name} を消す`);
+      box.append(pick, del);
+      return box;
+    });
+    if (people.length > 1) chips.push(button('すべて消す', () => removePeople([], 'すべて消しました')));
+    $('people').replaceChildren(...chips);
+    $('people').hidden = !people.length;
+    markPerson();
+  }
+  function markPerson() {
+    const user = XArchive.parseUser($('user').value);
+    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', same(b.dataset.person, user));
+  }
+  function removePeople(next, text) {
+    undoList = people;
+    setPeople(next);
+    $('undo').hidden = false;
+    $('undoText').textContent = text;
+    $('undoButton').focus({ preventScroll: true });
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(closeUndo, UNDO_MS);
+  }
+  function closeUndo() {
+    clearTimeout(undoTimer);
+    undoList = null;
+    $('undo').hidden = true;
+  }
+  $('undoButton').addEventListener('click', () => { if (undoList) setPeople(undoList); closeUndo(); });
+  $('user').addEventListener('input', markPerson);
+  renderPeople();
+
   const Y = new Date().getFullYear();
   for (let y = Y; y >= 2006; y--) $('year').append(new Option(`${y}年`, y));
   $('year').addEventListener('change', () => {
@@ -368,6 +428,9 @@
     $('dateError').textContent = badDate ? '「ここまで」は「ここから」より後の日にしてください。' : '';
     if (!user) return $('user').focus();
     if (badDate) return $('to').focus();
+    closeUndo();
+    setPeople([user, ...people.filter((n) => !same(n, user))].slice(0, PEOPLE_MAX));
+    $('people').scrollLeft = 0;
     window.open(XArchive.searchUrl({ user, from, to, words: $('words').value, type: $('type').value }), '_blank', 'noopener');
   });
 

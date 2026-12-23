@@ -165,6 +165,30 @@ const { pathToFileURL } = require('url');
   const q = new URL(await page.evaluate(() => window.opened)).searchParams.get('q');
   assert.equal(q, '音楽 from:someone since:2014-12-31 until:2016-01-01');
 
+  // 前に入れた人: 最近の順に残り、大文字小文字ちがいは重ねない。選ぶ・消す・戻す
+  const names = () => page.locator('[data-person]').allTextContents();
+  assert.deepEqual(await names(), ['@someone']);
+  for (const n of ['@bbb', 'ccc', 'SomeOne']) { await page.fill('#user', n); await page.click('#search .primary'); }
+  assert.deepEqual(await names(), ['@SomeOne', '@ccc', '@bbb']);
+  await page.click('text="@bbb"');
+  assert.equal(await page.inputValue('#user'), '@bbb');
+  assert.equal(await page.getAttribute('[data-person=bbb]', 'aria-pressed'), 'true');
+  await page.click('[aria-label="@ccc を消す"]');
+  assert.deepEqual(await names(), ['@SomeOne', '@bbb']);
+  await shot('people'); await noSideScroll();
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#people button, #undo button')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.height < 48 || r.width < 48; }).map((e) => e.textContent)), []);
+  await page.click('#undoButton');
+  assert.deepEqual(await names(), ['@SomeOne', '@ccc', '@bbb']);
+  await page.click('[aria-label="@ccc を消す"]');
+  await page.reload(); await page.click('[data-tab=others]');
+  assert.deepEqual(await names(), ['@SomeOne', '@bbb']);
+  await page.click('text=すべて消す');
+  assert(!await page.locator('#people').isVisible());
+  await page.evaluate(() => { window.open = () => {}; });
+  for (let i = 0; i < 12; i++) { await page.fill('#user', `user${i}`); await page.click('#search .primary'); }
+  assert.equal((await names()).length, 10); assert.equal((await names())[0], '@user11'); await noSideScroll();
+
   assert.deepEqual(errors, []);
   await browser.close();
   fs.rmSync(dir, { recursive: true });

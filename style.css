@@ -93,9 +93,13 @@ body.picking { padding-bottom: 50vh; }
 .swatch:has(:checked)::after { content: "✓"; margin-left: auto; }
 .swatch:has(:focus-visible) { outline: var(--line) solid var(--text); outline-offset: var(--line); }
 
-form { display: grid; gap: var(--s3); margin: var(--s5) 0 var(--s4); }
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); margin: var(--s5) 0 var(--s4); }
 form p { margin: 0; }
 form p:empty { display: none; }
+#people { gap: var(--s2); min-width: 0; }
+.person { flex: none; display: flex; border-radius: var(--round); background: var(--field); }
+.person button:last-child { min-width: var(--tap); padding: 0; }
+.undo { display: flex; align-items: center; gap: var(--s3); font-size: var(--small); }
 label { display: grid; gap: var(--s1); font-size: var(--small); font-weight: 600; }
 label input, label select { font-size: var(--body); font-weight: 400; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
