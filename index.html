@@ -9,14 +9,16 @@
 <meta name="color-scheme" content="light dark">
 <title>Xhistory</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.3.0">
+<script src="themes.js?v=1.3.0"></script>
 </head>
 <body>
 <header class="top">
   <h1>Xhistory</h1>
-  <nav aria-label="見るポスト">
+  <nav aria-label="メニュー">
     <button type="button" data-tab="mine" aria-pressed="true">自分</button>
     <button type="button" data-tab="others" aria-pressed="false">ほかの人</button>
+    <button type="button" id="color" aria-expanded="false" aria-controls="colors">配色</button>
   </nav>
 </header>
 
@@ -119,7 +121,17 @@
     <p class="note">非公開や削除済みのポストは出ません。Xの検索の都合で、一部が抜けたり、前後1日ほど多めに出たりします。</p>
   </section>
 </main>
-<script src="archive.js"></script>
-<script src="app.js"></script>
+<p class="version note"><a href="https://github.com/haristweet/xhistory-app#%E6%9B%B4%E6%96%B0%E5%B1%A5%E6%AD%B4" target="_blank" rel="noopener noreferrer">v1.3.0</a> 2026.12.23</p>
+
+<section id="colors" aria-label="配色" hidden>
+  <div class="bar">
+    <strong id="colorName" aria-live="polite"></strong>
+    <button type="button" id="shuffle">おまかせ</button>
+    <button type="button" id="colorClose">閉じる</button>
+  </div>
+  <div id="swatches"></div>
+</section>
+<script src="archive.js?v=1.3.0"></script>
+<script src="app.js?v=1.3.0"></script>
 </body>
 </html>

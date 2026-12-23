@@ -371,6 +371,48 @@
     window.open(XArchive.searchUrl({ user, from, to, words: $('words').value, type: $('type').value }), '_blank', 'noopener');
   });
 
+  // ---- 配色 ----
+  const GROUPS = { '': '標準', x: 'TwitterとX', light: '明るい', dark: '暗い' };
+  const themes = [{ id: '', group: '', name: '端末に合わせる' }, ...XTheme.LIST];
+  for (const [group, title] of Object.entries(GROUPS)) {
+    const grid = el('div', 'grid');
+    for (const t of themes.filter((x) => x.group === group)) {
+      const card = el('label', t.id ? 'swatch' : 'swatch standard');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'theme';
+      radio.value = t.id;
+      if (t.colors) XTheme.KEYS.forEach((k, i) => card.style.setProperty(`--${k}`, t.colors[i]));
+      card.append(radio, el('i'), t.name);
+      grid.append(card);
+    }
+    $('swatches').append(el('h3', '', title), grid);
+  }
+  function choose(id) {
+    XTheme.set(id);
+    const t = themes.find((x) => x.id === XTheme.current);
+    const radio = document.querySelector(`[name="theme"][value="${t.id}"]`);
+    radio.checked = true;
+    $('colorName').textContent = t.name;
+    return radio;
+  }
+  function showColors(open) {
+    $('colors').hidden = !open;
+    $('color').setAttribute('aria-expanded', open);
+    document.body.classList.toggle('picking', open);
+    const at = open ? choose(XTheme.current) : $('color');
+    if (open) at.scrollIntoView({ block: 'nearest' });
+    at.focus({ preventScroll: true });
+  }
+  $('color').addEventListener('click', () => showColors($('colors').hidden));
+  $('colorClose').addEventListener('click', () => showColors(false));
+  $('colors').addEventListener('keydown', (e) => { if (e.key === 'Escape') showColors(false); });
+  $('swatches').addEventListener('change', (e) => choose(e.target.value));
+  $('shuffle').addEventListener('click', () => {
+    const rest = XTheme.LIST.filter((t) => t.id !== XTheme.current);
+    choose(rest[Math.floor(Math.random() * rest.length)].id).closest('.swatch').scrollIntoView({ block: 'nearest' });
+  });
+
   // ---- 前回の続き ----
   db('readonly', (s) => s.get('latest')).then((saved) => {
     if (saved && $('viewer').hidden) show({ ...saved, media: new Map() });

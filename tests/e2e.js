@@ -113,6 +113,42 @@ const { pathToFileURL } = require('url');
   await page.click('#clear'); await page.locator('#start').waitFor();
   await page.reload(); assert(await page.locator('#start').isVisible());
 
+  // 配色: 全部を選んで切り替わること、文字のコントラストが4.5:1以上あること
+  await page.click('#color');
+  const bad = await page.evaluate(() => {
+    const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+    const out = [];
+    for (const t of XTheme.LIST) {
+      document.querySelector(`[name=theme][value="${t.id}"]`).click();
+      const got = Object.fromEntries(XTheme.KEYS.map((k) => [k, getComputedStyle(document.documentElement).getPropertyValue(`--${k}`).trim()]));
+      if (got.bg !== t.colors[0]) out.push(`${t.id} 切り替わらない`);
+      for (const [a, b] of [['text', 'bg'], ['text', 'field'], ['sub', 'bg'], ['sub', 'field'], ['accent', 'bg'], ['on', 'accent'], ['bad', 'bg']]) {
+        if (!(ratio(got[a], got[b]) >= 4.5)) out.push(`${t.id} ${a}/${b} ${ratio(got[a], got[b])}`);
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await page.click('.swatch:has([value="dracula"])');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.standard')).backgroundColor), 'rgb(247, 245, 240)');
+  await shot('colors'); await noSideScroll();
+  await page.click('#shuffle');
+  assert.notEqual(await page.textContent('#colorName'), 'Dracula');
+  await page.click('.swatch:has([value="dracula"])');
+  await page.keyboard.press('ArrowDown'); assert.equal(await page.textContent('#colorName'), 'Monokai');
+  await page.keyboard.press('Escape'); assert(!await page.locator('#colors').isVisible());
+  await page.reload();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(39, 40, 34)');
+  await page.click('#color'); await page.click('.swatch:has([value=""])'); await page.click('#colorClose');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(247, 245, 240)');
+
+  // 版番号がすべてそろっている
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const version = (await page.textContent('.version a')).slice(1);
+  assert.deepEqual([...html.matchAll(/\?v=([\d.]+)/g)].map((m) => m[1]), Array(4).fill(version));
+  assert(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8').includes(`**v${version}**`));
+
   // ほかの人
   await page.click('[data-tab=others]');
   await page.click('#search .primary');
